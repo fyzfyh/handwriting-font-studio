@@ -1,0 +1,18 @@
+# 第三方资料与许可
+
+[MIT](LICENSE) 适用于本项目的原创软件和文档。下列第三方资源按各自条款提供，使用和再分发时请保留相应声明。
+
+| 资源 | 用途与修改 | 许可及来源 |
+| --- | --- | --- |
+| `resources/strokes.json.gz` | 2026-12-14，从公开 graphics.txt 筛选笔画中线，按部件组合补充缺字，转为压缩 JSON。扩展版在此基础上重绘轮廓并加入个人样本和符号。 | [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) 的 [graphics.txt 来源声明](licenses/COPYING)，[Arphic Public License](licenses/ARPHICPL.TXT)。Copyright (C) 1999 Arphic Technology Co., Ltd. |
+| `resources/sets.json` | 规范汉字分级依据 Unicode Unihan 的 kTGH 数据。 | [Unihan 数据](https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip) · [Unicode License v3](licenses/Unicode.txt)。Unicode Character Database © 2026 Unicode, Inc. |
+| `resources/SC.ttf` | Noto Sans SC 固定字重 450，内部名称修改为 HFSPrintSC。用于模板、文档、核对和模拟测试。 | [上游](https://github.com/google/fonts/tree/main/ofl/notosanssc) · [SIL Open Font License 1.1](licenses/SC-OFL.txt) |
+| `resources/Math.ttf` | Noto Sans Math，内部名称修改为 HFSPrintMath，用于参考样字及模拟测试。 | [上游](https://github.com/google/fonts/tree/main/ofl/notosansmath) · [SIL Open Font License 1.1](licenses/Math-OFL.txt) |
+| Windows 版随附 Python 与依赖 | 安装包内置 CPython Embedded x64 和锁定版本的 Windows wheels。 | [组件名称及 SHA-256](licenses/components.txt)。各组件原始许可随完整安装包放在 runtime 和 runtime/lib 下，包括各自的 dist-info 目录。 |
+
+## 生成内容
+
+- 原稿版基于用户输入，独立提取有效轮廓。请在有权使用样本的前提下处理手稿。
+- 扩展版使用源自 AR PL KaitiM GB 和 AR PL UKai 的笔画资料。若再分发扩展字体及其衍生数据，请附上未改动的 ARPHICPL.TXT，保留作者和修改说明，并遵循其中的完整修改版共享要求。试字页也嵌入了字体。
+- 项目只使用 Make Me a Hanzi 的笔画数据，未使用其 dictionary.txt。两者在上游有不同许可。
+- README 的示意图采用模拟输入，未分发模拟项目产生的字体。源码中的 tests/simulate.py 会用参考字体合成测试表，只适合功能验证。

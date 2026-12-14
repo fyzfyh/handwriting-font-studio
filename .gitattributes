@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.pdf binary
+*.png binary
+*.gz binary
+*.ttf binary
+licenses/* -text -whitespace
+resources/*.json -text

@@ -1,0 +1,47 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>@@NAME@@ · 离线试字</title>
+<style>
+@font-face{font-family:Plus;src:url(data:font/ttf;base64,@@PLUS@@)}@font-face{font-family:Raw;src:url(data:font/ttf;base64,@@RAW@@)}
+*{box-sizing:border-box}body{margin:4vh auto;padding:0 5%;max-width:1200px;color:#183637;background:#faf9f3;font:15px/1.6 "Microsoft YaHei",sans-serif}
+header{border-top:3px solid;padding:20px 0 8px}b,small{font-size:12px;color:#a33b22;letter-spacing:.1em}h1{font:normal 48px/1.4 Plus,serif;margin:8px 0;overflow-wrap:anywhere}
+.flex{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0}
+input,select,button,textarea{border:1px solid #c8d2c9;background:white;border-radius:5px;padding:8px;color:inherit;font:inherit;max-width:100%;accent-color:#116c66}
+button{cursor:pointer}button:hover{background:#e1eeea}button:disabled{opacity:.5}textarea{width:100%;resize:vertical}
+#out{font-family:Plus;white-space:pre-wrap;overflow-wrap:anywhere;background:white;padding:14px 20px;min-height:4em;line-height:1.6;border-left:4px solid #156357}
+.g{color:#3d5eab}.s{color:#127558}.m{color:#ae3419}#info{overflow-wrap:anywhere}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(63px,1fr));gap:5px}
+#grid button{font:33px Plus;padding:5px 0}#grid small{display:block;font:11px monospace;color:#567676;margin-top:4px}
+footer{border-top:1px solid #bfc9c4;margin:26px 0;color:#53686c;font-size:13px}pre{white-space:pre-wrap}
+</style><header><b>INK　 /　 PRIVATELY MADE　 ·　 @@VER@@</b><h1>@@NAME@@</h1>离线试字　 /　 7,611 个可见字符</header>
+<div class="flex"><select id="variant" aria-label="版本"><option value="Plus">扩展版</option><option value="Raw">原稿版</option></select>
+<button id="swap">换个例句</button><button id="clear">清空</button><label>字号 <input type="range" min="18" max="100" value="42" id="size"></label><label><input id="colors" type="checkbox" checked>区分来源</label></div>
+<textarea id="text" rows="3" spellcheck="false" aria-label="试写文字"></textarea><div id="out"></div>
+<div class="flex"><span>● 亲笔</span><span class="g">● 建模</span><span class="s">● 通用符号</span><span class="m">● 缺字，由系统代显</span></div>
+<p id="info"></p><div class="flex"><h3>字库检索</h3><select id="filter" aria-label="分组"></select><input id="search" placeholder="检索字符或 U+4E00"><button id="back">上一页</button><span id="page"></span><button id="next">下一页</button></div>
+<p id="found"></p><div id="grid"></div>
+<footer><p>所有字体内嵌在本页，请妥善保管。检索范围为扩展版。点击格子可加入上方试写。</p>
+<p>扩展版含 Make Me a Hanzi 笔画中线，源自 AR PL KaitiM GB 与 AR PL UKai。Copyright © 1999 Arphic Technology Co., Ltd.　@@DATE@@ 按个人样本重绘，补充字符并更名。依 Arphic Public License 提供，不附担保。</p><details><summary>许可原文</summary><pre>@@LICENSE@@</pre></details></footer>
+<script>
+const groups=@@DATA@@,$=id=>document.getElementById(id),names=Object.keys(groups),source=new Map(),t=$('text'),out=$('out'),cp=c=>'U+'+c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0');
+names.forEach((n,i)=>{for(const c of groups[n])source.set(c,i);$('filter').add(new Option(n+' · '+[...groups[n]].length,i))})
+const ex=['春天来了，山上的花都开了。','天地之间，山川湖海。','Hello, World!   0123456789\nα + β = γ     y = x² + 2x + 1','我把星光写进日记里。'];let i=0,j=0;
+function draw(){
+ const raw=$('variant').value==='Raw';out.style.fontFamily=raw?'Raw':'Plus';out.style.fontSize=$('size').value+'px';out.replaceChildren();
+ let stats=[0,0,0,0],missing=new Set(),last;
+ for(let c of t.value){
+ let k=source.get(c)??3;if(raw&&k)k=3;if(!/\s/u.test(c)){stats[k]++;if(k===3)missing.add(c)}else k=0
+ let cl=($('colors').checked||k===3)?['','g','s','m'][k]:'';
+ if(!last||cl!==last.className){last=document.createElement('span');last.className=cl;out.append(last)}last.append(c)}
+ $('info').textContent=['亲笔','建模','补充','缺字'].map((n,i)=>n+' '+stats[i]).join('　')+'　'+[...missing].join(' ')
+}
+function grid(){
+ const q=$('search').value.trim(),a=q?q.toUpperCase().startsWith('U+')?[...source.keys()].filter(c=>cp(c).startsWith(q.toUpperCase())):[...new Set(q)].filter(c=>source.has(c)):[...groups[names[$('filter').value]]];
+ const end=Math.max(1,Math.ceil(a.length/56));j=Math.min(j,end-1);$('back').disabled=!j;$('next').disabled=j===end-1;$('page').textContent=(j+1)+' / '+end;
+ $('found').textContent=a.length===1?a[0]+'　'+cp(a[0])+'　'+names[source.get(a[0])]:'共 '+a.length+' 个字符';
+ $('grid').replaceChildren();
+ a.slice(56*j,56*j+56).forEach(c=>{const b=document.createElement('button'),s=document.createElement('small');b.textContent=c;s.textContent=cp(c);b.append(s);b.title=names[source.get(c)];b.onclick=()=>{t.setRangeText(c,t.selectionStart,t.selectionEnd,'end');draw()};$('grid').append(b)})}
+$('swap').onclick=()=>{t.value=ex[++i%ex.length];draw()};$('clear').onclick=()=>{t.value='';draw()};$('next').onclick=()=>{j++;grid()};$('back').onclick=()=>{j--;grid()};
+$('filter').onchange=()=>{$('search').value='';j=0;grid()};$('search').oninput=()=>{j=0;grid()};for(const id of ['text','size','variant','colors'])$(id).oninput=draw;
+t.value=ex[0];if(innerWidth<600)$('size').value=28;draw();grid()
+</script></html>
