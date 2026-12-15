@@ -9,6 +9,9 @@
 | `resources/SC.ttf` | Noto Sans SC 固定字重 450，内部名称修改为 HFSPrintSC。用于模板、文档、核对和模拟测试。 | [上游](https://github.com/google/fonts/tree/main/ofl/notosanssc) · [SIL Open Font License 1.1](licenses/SC-OFL.txt) |
 | `resources/Math.ttf` | Noto Sans Math，内部名称修改为 HFSPrintMath，用于参考样字及模拟测试。 | [上游](https://github.com/google/fonts/tree/main/ofl/notosansmath) · [SIL Open Font License 1.1](licenses/Math-OFL.txt) |
 | Windows 版随附 Python 与依赖 | 安装包内置 CPython Embedded x64 和锁定版本的 Windows wheels。 | [组件名称及 SHA-256](licenses/components.txt)。各组件原始许可随完整安装包放在 runtime 和 runtime/lib 下，包括各自的 dist-info 目录。 |
+| macOS 版随附 Python 与依赖 | [Astral python-build-standalone](https://github.com/astral-sh/python-build-standalone/releases/tag/20261211) 的 CPython 3.13.18 安装版，省略 pip、开发工具和缓存。两个架构单独打包。 | [Apple 芯片清单](licenses/components-macos-arm64.txt) · [Intel 清单](licenses/components-macos-x64.txt) · [Python 与编译依赖的许可](licenses/python-macos.txt)。各 wheel 的许可位于 runtime/lib/python3.13/site-packages 下的对应目录。 |
+
+DSH 技能发现的开发测试使用 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的官方 npm 组件。它们仅用于开发测试，离线包不分发 Agent 客户端。
 
 ## 生成内容
 

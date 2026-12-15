@@ -9,10 +9,35 @@ import tempfile
 from types import SimpleNamespace
 
 from common import ROOT, read
+from platforms import KEY, checked_file, install_paths, target
 from PIL import Image
 from studio import run
 
 simulate = runpy.run_path(str(ROOT / "tests/simulate.py"))["simulate"]
+
+
+def platforms(t):
+    assert target("win32", "AMD64", 64) == "windows-x64"
+    assert target("darwin", "arm64", 64, "13.0") == "macos-arm64"
+    assert target("darwin", "x86_64", 64, "15.7") == "macos-x64"
+    paths = install_paths(t, t / "local", {})
+    assert paths["dsh"] == t / ".dsh" / "skills" / KEY
+    assert paths["codex"] == t / ".agents" / "skills" / KEY
+    assert paths["workbuddy"] == t / ".workbuddy" / "skills" / KEY
+    for fn, args in [
+        (target, ("win32", "AMD64", 32)),
+        (target, ("darwin", "x86_64", 64, "12.7")),
+        (target, ("darwin", "unknown", 64, "15.0")),
+        (install_paths, (t, t, {"DSH_HOME": "../bad"})),
+        (checked_file, (t, "../outside")),
+        (checked_file, (t, r"C:\outside")),
+    ]:
+        try:
+            fn(*args)
+        except (ValueError, RuntimeError):
+            continue
+        raise AssertionError(args)
+    print("PASS platform and path guards")
 
 
 def exercise(t):
@@ -62,4 +87,5 @@ def exercise(t):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
+        platforms(Path(d))
         exercise(Path(d))

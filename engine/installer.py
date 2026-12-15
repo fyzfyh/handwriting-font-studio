@@ -50,7 +50,8 @@ def skill_backup(local, t, key):
 
 def install(home, local, choice):
     allfiles = verify_manifest()
-    paths = install_paths(home, local, os.environ)
+    # Other integrations must also work with an unset or invalid DSH configuration.
+    paths = install_paths(home, local, os.environ if "dsh" in CHOICES[choice] else {})
     selected = []
     for k in CHOICES[choice]:
         t = paths[k]
@@ -128,8 +129,13 @@ def install(home, local, choice):
 
 
 def remove(home, local):
-    paths = install_paths(home, local, os.environ)
-    for t in dict.fromkeys(paths[k] for k in ("dsh", "codex", "workbuddy", "engine")):
+    try:
+        paths = install_paths(home, local, os.environ)
+    except ValueError:
+        print("当前 DSH_HOME 无效，暂时保留 DSH 专用入口。")
+        paths = install_paths(home, local, {})
+        paths.pop("dsh")
+    for t in dict.fromkeys(paths[k] for k in ("dsh", "codex", "workbuddy", "engine") if k in paths):
         if not (t / MARK).is_file():
             continue
         guard(t)

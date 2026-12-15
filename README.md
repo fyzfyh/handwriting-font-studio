@@ -2,9 +2,17 @@
 
 把 **3 张或 6 张 A4 手写稿**做成两款可安装的 TTF 字体。原稿版保留你写过的字，扩展版根据这些样本补齐常用汉字与符号，合计 **7,611 个可见字符**。
 
-[**下载 Windows x64 离线包**](https://github.com/fyzfyh/handwriting-font-studio/releases/download/v1.0.0/handwriting-font-studio-v1.0.0-windows-x64.zip) · [安装与使用说明](安装与使用说明.pdf) · [打印采集表](#选择采集表) · [版本与校验值](https://github.com/fyzfyh/handwriting-font-studio/releases/tag/v1.0.0)
+**Windows 和 macOS** · 离线引擎自带 Python · 支持 Codex、WorkBuddy、DeepSeek Harness（DSH）和独立命令行
 
-Windows 10/11 x64 · 本地处理 · 可搭配 Codex、WorkBuddy 或独立使用命令行
+| 电脑 | 下载 v1.1.0 完整离线包 | 解压后双击 |
+| --- | --- | --- |
+| Windows 10 / 11，Intel 或 AMD x64 | [Windows x64](https://github.com/fyzfyh/handwriting-font-studio/releases/download/v1.1.0/handwriting-font-studio-v1.1.0-windows-x64.zip) | `一键安装.cmd` |
+| macOS 13 或更高版本，Apple 芯片 | [Mac · Apple Silicon](https://github.com/fyzfyh/handwriting-font-studio/releases/download/v1.1.0/handwriting-font-studio-v1.1.0-macos-arm64.zip) | `一键安装.command` |
+| macOS 13 或更高版本，Intel 处理器 | [Mac · Intel](https://github.com/fyzfyh/handwriting-font-studio/releases/download/v1.1.0/handwriting-font-studio-v1.1.0-macos-x64.zip) | `一键安装.command` |
+
+[安装手册](安装与使用说明.pdf) · [打印采集表](#选择采集表) · [安装与卸载](AI-Agent安装指南.md) · [发布说明](https://github.com/fyzfyh/handwriting-font-studio/releases/tag/v1.1.0) · [核对 SHA-256](https://github.com/fyzfyh/handwriting-font-studio/releases/download/v1.1.0/SHA256SUMS.txt)
+
+Mac 用户可在“关于本机”中查看芯片类型。Mac 离线包尚未使用 Developer ID 签名和 Apple 公证。首次打开可能收到安全提示，请先核验来源和校验值，参照 [Apple 的安全打开说明](https://support.apple.com/zh-cn/102445) 操作。
 
 ![用模拟采集页制作的字体实排样张，展示中文、英文、数字和数学符号](docs/synthetic-specimen.png)
 
@@ -12,7 +20,7 @@ Windows 10/11 x64 · 本地处理 · 可搭配 Codex、WorkBuddy 或独立使用
 
 ## 第一次使用
 
-1. **安装。** 下载上方离线包，完整解压到本地短路径，双击 `一键安装.cmd`。选 `1` 同时安装两个 Agent 入口，`2` 仅 Codex，`3` 仅 WorkBuddy，`4` 仅本地引擎。离线包已带 Python。GitHub 生成的 Source code ZIP 只适合从源码开发。
+1. **安装。** 完整解压对应的离线包到本地短路径，按上表运行一键安装。选 `1` 安装全部入口，`2` 选 Codex，`3` 选 WorkBuddy，`4` 选 DSH，`5` 只装引擎。GitHub 自动生成的 Source code ZIP 供源码开发使用。
 2. **创建项目。** 新建 Agent 对话，告诉它字体名和想写的页数。例如“帮我做一套叫「山间来信」的个人手写体，先给我精简版采集表。”不使用 Agent 也可以[直接运行命令](#命令行示例)。
 3. **打印并书写。** 只打印《逐字采集表》，A4 单面、实际大小 100%。在样字下方用黑笔书写，每格一个字，离格线至少 1 毫米。橙色留样字也要写。
 4. **扫描并交回。** 建议扫描为 300–600 dpi 的 PDF，或拍摄清晰的 JPG、PNG。照片短边至少 1,000 像素，完整保留四个黑色定位块和顶部页码。把本地文件路径告诉 Agent，支持乱序和分批导入。
@@ -52,7 +60,9 @@ Windows 10/11 x64 · 本地处理 · 可搭配 Codex、WorkBuddy 或独立使用
 
 ## 命令行示例
 
-在**离线包解压目录**打开 PowerShell。每位书写者使用独立的新项目目录，保存在程序目录之外。
+在**离线包解压目录**打开终端。每位书写者使用独立的新项目目录，保存在程序目录之外。先运行自检和初始化，打印采集表并填写后，再将示例文件路径换成实际扫描件路径。
+
+### Windows PowerShell
 
 ```powershell
 .\studio.cmd doctor
@@ -60,12 +70,29 @@ $project = Join-Path $HOME 'Documents\山间来信'
 .\studio.cmd init -p $project --mode compact --name '山间来信'
 ```
 
-打印项目中生成的表格并书写。扫描后替换下面的示例文件路径，运行自动建库。
+扫描完成后继续。
 
 ```powershell
 .\studio.cmd resume -p $project --execute --files 'D:\Scans\sheets.pdf'
 .\studio.cmd inspect -p $project
 ```
+
+### macOS 终端
+
+```sh
+./studio.sh doctor
+project="$HOME/Documents/山间来信"
+./studio.sh init -p "$project" --mode compact --name '山间来信'
+```
+
+扫描完成后继续。
+
+```sh
+./studio.sh resume -p "$project" --execute --files "$HOME/Downloads/sheets.pdf"
+./studio.sh inspect -p "$project"
+```
+
+### 检查和补写
 
 程序返回 JSON。`missing_pages` 指出缺失的必写页，`issues` 列出待核对的格子。出现 `stage: "export"` 后，`package` 即为成品路径。
 
@@ -76,7 +103,12 @@ $project = Join-Path $HOME 'Documents\山间来信'
 .\studio.cmd resume -p $project --execute --files 'D:\Scans\extra.png'
 ```
 
-更多操作见 [Agent 安装与卸载](AI-Agent安装指南.md) 和 [命令参考](skills/handwriting-font-studio/references/commands.md)。手动导入 WorkBuddy 技能 ZIP 前，先用安装选项 4 部署本地引擎。
+```sh
+./studio.sh repair -p "$project" --chars '山间来信'
+./studio.sh resume -p "$project" --execute --files "$HOME/Downloads/extra.png"
+```
+
+升级自 v1.0 时，原项目和已打印的两套模板可以继续使用。手动导入 WorkBuddy 技能 ZIP 前，先用 **v1.1 的选项 5** 部署本地引擎。更多操作见 [Agent 安装与卸载](AI-Agent安装指南.md) 和 [命令参考](skills/handwriting-font-studio/references/commands.md)。
 
 ## 隐私和使用边界
 
@@ -86,10 +118,10 @@ $project = Join-Path $HOME 'Documents\山间来信'
 
 ## 开发与复现
 
-[从源码运行、模拟测试及重建 Windows 离线包](CONTRIBUTING.md) · [Agent 技能入口](skills/handwriting-font-studio/SKILL.md) · [第三方资源及许可](THIRD_PARTY.md)
+[跨平台构建与模拟测试](CONTRIBUTING.md) · [原生构建记录](https://github.com/fyzfyh/handwriting-font-studio/actions/workflows/release.yml) · [Agent 技能入口](skills/handwriting-font-studio/SKILL.md) · [第三方资源及许可](THIRD_PARTY.md)
 
 原创代码与文档采用 [MIT License](LICENSE)。扩展字体使用 [Make Me a Hanzi](https://github.com/skishore/makemeahanzi) 的笔画资料，按 [Arphic Public License](licenses/ARPHICPL.TXT) 提供。参考字体和 Unicode 数据保留各自许可。分享生成字体前，请阅读成品的“许可与来源”。
 
 ---
 
-**English** · Handwriting Font Studio turns 300 or 540 handwritten Chinese characters into a source-only TrueType font and a 7,611-character extended font. Use the included A4 forms. The Windows x64 engine runs offline, with optional Codex and WorkBuddy integrations. [Download the Windows bundle](https://github.com/fyzfyh/handwriting-font-studio/releases/tag/v1.0.0) or [build from source](CONTRIBUTING.md).
+**English** · Handwriting Font Studio turns 300 or 540 handwritten Chinese characters into two TrueType fonts. One preserves the submitted glyphs. The other extends them to 7,611 visible characters. [Get the offline bundle](https://github.com/fyzfyh/handwriting-font-studio/releases/tag/v1.1.0) for Windows x64 or macOS 13+ (Apple Silicon or Intel). Use Codex, WorkBuddy, DeepSeek Harness or the standalone CLI. Mac bundles are not notarized. [Build from source](CONTRIBUTING.md).
