@@ -1,5 +1,6 @@
 # Work in a project directory outside this checkout.
 .venv/
+node_modules/
 __pycache__/
 *.py[cod]
 .ruff_cache/

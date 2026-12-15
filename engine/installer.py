@@ -1,68 +1,71 @@
-"""Per-user installation. Never remove unrelated content or project files."""
+"""User-only offline installer. Keep changed files, projects and upgrade backups."""
 
+import json
 import os
 import shutil
 import sys
 import uuid
 from pathlib import Path
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 from common import ROOT, digest, read, write
+from platforms import KEY, VERSION, app_root, checked_file, current_target, install_paths, verify_manifest
 
-KEY = "handwriting-font-studio"
 MARK = ".hfs-install.json"
+CHOICES = {
+    "1": ("engine", "codex", "workbuddy", "dsh"),
+    "2": ("engine", "codex"),
+    "3": ("engine", "workbuddy"),
+    "4": ("engine", "dsh"),
+    "5": ("engine",),
+}
 
 
-def verified():
-    manifest = ROOT / "SHA256SUMS.txt"
-    records = []
-    for ln in manifest.read_text(encoding="utf8").splitlines():
-        expected, fn = ln.split("  ", 1)
-        src = (ROOT / fn).resolve()
-        if (
-            not src.is_relative_to(ROOT)
-            or Path(fn).is_absolute()
-            or ".." in Path(fn).parts
-            or digest(src) != expected
-        ):
-            raise ValueError("完整性检查失败 " + fn)
-        records.append(fn)
-    return records + ["SHA256SUMS.txt"]
-
-
-def guard(target):
-    if target.is_symlink() or getattr(target, "is_junction", lambda: False)():
-        raise ValueError("不操作重定向目录 " + str(target))
-    if target.exists():
-        if not (target / MARK).is_file() or read(target / MARK).get("id") != KEY:
-            raise ValueError("同名目录不属于本安装程序，未更改 " + str(target))
-    if target.resolve() == ROOT:
-        raise ValueError("请使用原始安装包进行维护。")
+def guard(t):
+    if t.is_symlink() or getattr(t, "is_junction", lambda: False)():
+        raise ValueError("不操作重定向目录 " + str(t))
+    if t.resolve() == ROOT or ROOT.is_relative_to(t.resolve()) or t.resolve().is_relative_to(ROOT):
+        raise ValueError("请在原始解压目录中维护，安装位置与解压目录不能互相包含。")
+    if t.exists():
+        record = checked_file(t, MARK)
+        if not record.is_file() or read(record).get("id") != KEY:
+            raise ValueError("同名目录不属于本安装程序，未更改 " + str(t))
 
 
 def backup(t):
-    return t.with_name(".backup-" + t.name + "-" + uuid.uuid4().hex[:10])
+    return t.with_name(".backup-" + t.name + "-" + uuid.uuid4().hex[:12])
 
 
-def install(home, local, target):
-    paths = {
-        "engine": local / "HandwritingFontStudio",
-        "codex": home / ".agents/skills" / KEY,
-        "workbuddy": home / ".workbuddy/skills" / KEY,
-    }
-    allfiles = verified()
-    choice = {
-        "1": ["engine", "codex", "workbuddy"],
-        "2": ["engine", "codex"],
-        "3": ["engine", "workbuddy"],
-        "4": ["engine"],
-    }[target]
-    for k in choice:
-        guard(paths[k])
+def skill_backup(local, t, key):
+    # Avoid placing an active SKILL.md under another name in a scanned root.
+    directory = local / "HFS-Skill-Backups"
+    directory.mkdir(parents=True, exist_ok=True)
+    if t.parent.stat().st_dev != directory.stat().st_dev:
+        directory = t.parent.parent / "HFS-Skill-Backups"
+        directory.mkdir(parents=True, exist_ok=True)
+    return directory / (key + "-" + uuid.uuid4().hex[:12])
+
+
+def install(home, local, choice):
+    allfiles = verify_manifest()
+    paths = install_paths(home, local, os.environ)
+    selected = []
+    for k in CHOICES[choice]:
+        t = paths[k]
+        guard(t)
+        if any(t.resolve() == other.resolve() for _, other in selected):
+            continue
+        if any(t.resolve().is_relative_to(other.resolve()) or other.resolve().is_relative_to(t.resolve())
+               for _, other in selected):
+            raise ValueError("安装路径冲突，请检查 DSH_HOME。")
+        selected.append((k, t))
     changed = []
     skipped = []
+    h = digest(ROOT / "SHA256SUMS.txt")
     try:
-        for k in choice:
-            t = paths[k]
+        for k, t in selected:
             t.parent.mkdir(parents=True, exist_ok=True)
             source = ROOT if k == "engine" else ROOT / "skills" / KEY
             entries = [
@@ -70,48 +73,44 @@ def install(home, local, target):
                 for x in allfiles
                 if (ROOT / x).is_relative_to(source)
             ]
-            h = digest(ROOT / "SHA256SUMS.txt")
             if (
                 t.exists()
                 and read(t / MARK).get("build") == h
-                and all((t / j).is_file() and digest(t / j) == digest(q) for q, j in entries)
+                and all(checked_file(t, rel.as_posix()).is_file()
+                        and digest(t / rel) == digest(src)
+                        and (os.name == "nt" or not os.access(src, os.X_OK) or os.access(t / rel, os.X_OK))
+                        for src, rel in entries)
             ):
                 skipped.append(k)
                 continue
-            tmp = t.with_name(".hfs-tmp-" + uuid.uuid4().hex[:14])
+            tmp = t.with_name(".hfs-tmp-" + uuid.uuid4().hex)
             tmp.mkdir()
-            for src, rel in entries:
-                dst = tmp / rel
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(src, dst)
-                if digest(src) != digest(dst):
-                    raise IOError("复制校验失败 " + str(rel))
-            old = None
-            if t.exists():
-                old = (
-                    backup(t)
-                    if k == "engine"
-                    else local / "HFS-Skill-Backups" / (k + "-" + uuid.uuid4().hex[:12])
-                )
-                old.parent.mkdir(parents=True, exist_ok=True)
-            write(
-                tmp / MARK,
-                dict(
-                    id=KEY,
-                    version="1.0",
-                    build=h,
-                    files={str(rel): digest(src) for src, rel in entries},
-                ),
-            )
-            if old:
-                t.rename(old)
             try:
-                tmp.rename(t)
+                hashes = {}
+                for src, rel in entries:
+                    dst = tmp / rel
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(src, dst)  # also retain native launcher permissions
+                    hashes[rel.as_posix()] = digest(src)
+                    if hashes[rel.as_posix()] != digest(dst):
+                        raise IOError("复制校验失败 " + str(rel))
+                write(tmp / MARK, dict(id=KEY, version=VERSION, build=h, files=hashes))
+                old = None
+                if t.exists():
+                    old = backup(t) if k == "engine" else skill_backup(local, t, k)
+                    t.rename(old)
+                try:
+                    tmp.rename(t)
+                except Exception:
+                    if old:
+                        old.rename(t)
+                    raise
+                changed.append((t, old))
             except Exception:
-                if old:
-                    old.rename(t)
+                # Only a newly created, private staging directory can be discarded.
+                if tmp.is_dir() and tmp.parent.resolve() == t.parent.resolve() and not tmp.is_symlink():
+                    shutil.rmtree(tmp)
                 raise
-            changed.append((t, old))
     except Exception:
         for t, old in reversed(changed):
             t.rename(backup(t))
@@ -129,31 +128,16 @@ def install(home, local, target):
 
 
 def remove(home, local):
-    for t in [
-        home / ".agents/skills" / KEY,
-        home / ".workbuddy/skills" / KEY,
-        local / "HandwritingFontStudio",
-    ]:
+    paths = install_paths(home, local, os.environ)
+    for t in dict.fromkeys(paths[k] for k in ("dsh", "codex", "workbuddy", "engine")):
         if not (t / MARK).is_file():
             continue
         guard(t)
         info = read(t / MARK)
-        if info.get("id") != KEY:
-            continue
+        files = [(checked_file(t, rel), sha) for rel, sha in info["files"].items()]
         dirs = set()
-        kept = []
-        for rel, sha in info["files"].items():
-            dest = t / rel
-            if (
-                not dest.resolve().is_relative_to(t.resolve())
-                or dest.is_symlink()
-                or dest.resolve() != dest.absolute()
-            ):
-                raise ValueError("异常安装路径，未操作该项")
-            if not dest.is_file():
-                continue
-            if digest(dest) != sha:
-                kept.append(str(dest))
+        for dest, sha in files:
+            if not dest.is_file() or digest(dest) != sha:
                 continue
             dest.unlink()
             cur = dest.parent
@@ -172,20 +156,42 @@ def remove(home, local):
 
 
 def main():
+    host = current_target()
     home = Path.home()
-    local = Path(os.environ["LOCALAPPDATA"])
-    if "remove" in sys.argv:
+    local = app_root(home)
+    if len(sys.argv) > 1:
+        choice = sys.argv[1]
+    else:
+        print(f"""
+ 个人手写字体工坊  {VERSION}     /     {host}
+
+ 1   全部入口（Codex、WorkBuddy、DeepSeek Harness）
+ 2   Codex
+ 3   WorkBuddy
+ 4   DeepSeek Harness（DSH）
+ 5   仅本地引擎
+ 6   检查当前解压包
+ 7   卸载工具及已安装入口
+ 0   退出
+
+ 选项 1 至 5 均包含离线引擎。
+""")
+        choice = input("请选择  ").strip()
+    if choice in ("remove", "7"):
         if input("只卸载本工具管理的文件，保留个人项目。输入 YES 确认  ").strip() == "YES":
             remove(home, local)
-    else:
-        print(
-            "\n 个人手写字体工坊  1.0     /     Windows x64\n\n 1   Codex 和 WorkBuddy\n 2   仅 Codex\n 3   仅 WorkBuddy\n 4   仅本地运行引擎\n 0   退出\n"
-        )
-        choice = sys.argv[1] if len(sys.argv) > 1 else input("选择安装目标  ").strip()
-        if choice in ("1", "2", "3", "4"):
-            install(home, local, choice)
         else:
             print("已取消。")
+    elif choice in CHOICES:
+        install(home, local, choice)
+    elif choice == "6":
+        from studio import doctor
+
+        print(json.dumps(dict(ok=True, **doctor()), ensure_ascii=False))
+    elif choice == "0":
+        print("已取消。")
+    else:
+        raise ValueError("请选择 0 至 7。")
 
 
 if __name__ == "__main__":

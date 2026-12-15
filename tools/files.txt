@@ -7,6 +7,7 @@ engine/delivery.py
 engine/installer.py
 engine/marks.py
 engine/paper.py
+engine/platforms.py
 engine/scan.py
 engine/studio.html
 engine/studio.py
@@ -18,6 +19,9 @@ licenses/Math-OFL.txt
 licenses/SC-OFL.txt
 licenses/Unicode.txt
 licenses/components.txt
+licenses/components-macos-arm64.txt
+licenses/components-macos-x64.txt
+licenses/python-macos.txt
 licenses/sources.txt
 resources/Math.ttf
 resources/SC.ttf
@@ -27,7 +31,9 @@ skills/handwriting-font-studio/SKILL.md
 skills/handwriting-font-studio/agents/openai.yaml
 skills/handwriting-font-studio/references/commands.md
 skills/handwriting-font-studio/scripts/studio.cmd
+skills/handwriting-font-studio/scripts/studio.sh
 studio.cmd
+studio.sh
 templates/标准版/一页参考清单.pdf
 templates/标准版/书写与扫描指南.pdf
 templates/标准版/字符与格位.json
@@ -39,9 +45,12 @@ templates/精简版/逐字采集表.pdf
 tests/regression.py
 tests/simulate.py
 一键安装.cmd
+一键安装.command
 卸载工具.cmd
+卸载工具.command
 安装与使用说明.pdf
 环境自检.cmd
+环境自检.command
 CONTRIBUTING.md
 docs/synthetic-specimen.png
 docs/compact-sheet.png

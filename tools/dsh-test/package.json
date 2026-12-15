@@ -1,0 +1,10 @@
+{
+  "name": "studio-dsh-compat-test",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@deepseek-ai/dsh-skill-filesystem": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-skill": "0.3.0-rc.2",
+    "@deepseek-ai/cordis": "~4.2.0"
+  }
+}

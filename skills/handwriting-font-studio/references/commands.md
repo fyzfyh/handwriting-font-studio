@@ -1,6 +1,8 @@
 # 运行指引
 
-Windows PowerShell 下，将 $tool 指向当前技能的 scripts\studio.cmd，按参数数组调用。文件路径使用绝对路径。缺少引擎时不要搜索用户电脑中的旧字体。
+使用绝对路径，项目放在可写工作区，保留引号。以下示例直接使用已安装的本地引擎，等价于技能目录中的平台启动器。缺少引擎时不要搜索用户电脑中的旧字体。
+
+### Windows PowerShell
 
 ```powershell
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -10,6 +12,20 @@ $p = Join-Path (Get-Location) '手写项目'
 & $tool init -p $p --mode compact --name '我的手写体'
 & $tool resume -p $p --execute --files 'D:\扫描\第一页.jpg' 'D:\扫描\后两页.pdf'
 ```
+
+### macOS 终端
+
+```sh
+tool="$HOME/Library/Application Support/HandwritingFontStudio/studio.sh"
+p="$PWD/手写项目"
+/bin/sh "$tool" doctor
+/bin/sh "$tool" init -p "$p" --mode compact --name '我的手写体'
+/bin/sh "$tool" resume -p "$p" --execute --files "$HOME/Downloads/第一页.jpg" "$HOME/Downloads/后两页.pdf"
+```
+
+### Agent 运行条件
+
+DSH 按 `DSH_HOME`（默认 `~/.dsh`）下的 `skills` 查找专用入口，也可发现默认的 `~/.agents/skills`。同名技能以宿主实际选中的资源目录为准。若项目目录有同名技能或已切换执行主机，请检查加载路径和本地执行权限。不要把扫描件转发到远程工作区。
 
 | 操作 | 用法与条件 |
 |---|---|

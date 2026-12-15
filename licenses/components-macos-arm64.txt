@@ -1,0 +1,9 @@
+Astral python-build-standalone (CPython 3.13) and PyPI wheels for macOS arm64. Licenses in runtime and runtime/lib/python3.13/site-packages.
+cpython-3.13.18+20261211-aarch64-apple-darwin-install_only_stripped.tar.gz  20f92cc152f5aa46ea47acace237833feb7c1b2a538e7845cca186aa69f99041
+charset_normalizer-3.4.5-py3-none-any.whl  9db5e3fcdcee89a78c04dffb3fe33c79f77bd741a624946db2591c81b2fc85b0
+fonttools-4.62.1-cp313-cp313-macosx_10_13_universal2.whl  c22b1014017111c401469e3acc5433e6acf6ebcc6aa9efb538a533c800971c79
+numpy-2.2.6-cp313-cp313-macosx_11_0_arm64.whl  287cc3162b6f01463ccd86be154f284d0893d2b3ed7292439ea97eafa8170e0b
+opencv_python_headless-4.12.0.88-cp37-abi3-macosx_13_0_arm64.whl  1e58d664809b3350c1123484dd441e1667cd7bed3086db1b9ea1b6f6cb20b50e
+pillow-12.2.0-cp313-cp313-macosx_11_0_arm64.whl  56b25336f502b6ed02e889f4ece894a72612fe885889a6e8c4c80239ff6e5f5f
+pypdfium2-5.7.0-py3-none-macosx_11_0_arm64.whl  609b34d91871c185f399b1a503513c03a9de83597f55404de00c3d31a8037544
+reportlab-4.4.10-py3-none-any.whl  5abc815746ae2bc44e7ff25db96814f921349ca814c992c7eac3c26029bf7c24

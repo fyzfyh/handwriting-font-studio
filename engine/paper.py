@@ -73,7 +73,7 @@ class Page:
     def heading(self, tag, title, desc):
         self.box(15, 14, 180, 0.65, ink)
         self.text(15, 23, "INK   /   01     •     " + tag, 10, teal)
-        self.text(195, 23, "个人手写字体工坊     /     1.0", 9, muted, "r")
+        self.text(195, 23, "个人手写字体工坊     /     1.1", 9, muted, "r")
         self.text(15, 39, title, 22)
         self.text(15, 49, desc, 10, muted)
 

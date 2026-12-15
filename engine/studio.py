@@ -1,4 +1,4 @@
-"""Handwriting Font Studio 1.0 — offline command interface."""
+"""Handwriting Font Studio offline command interface."""
 
 import argparse
 import hashlib
@@ -9,6 +9,10 @@ import sys
 import traceback
 from pathlib import Path
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from platforms import VERSION, current_target, verify_manifest
 from common import (
     ALL,
     ROOT,
@@ -16,7 +20,6 @@ from common import (
     H,
     S,
     check_name,
-    digest,
     layout,
     location,
     paths,
@@ -34,6 +37,7 @@ def output(**kw):
 def doctor():
     import platform
 
+    host = current_target()
     import cv2
     import pypdfium2
     from fontTools.ttLib import TTFont
@@ -45,8 +49,6 @@ def doctor():
                 raise RuntimeError(f"参考字库无效: {face}")
 
     fonts()
-    if sys.maxsize < 2**32 or sys.platform != "win32":
-        raise RuntimeError("需要 Windows x64")
     if len(set(ALL)) != 7611 or set(paths()) != set(H):
         raise ValueError("公共资源不完整")
     for k in ("standard", "compact"):
@@ -58,12 +60,10 @@ def doctor():
             raise ValueError("模板映射错误")
     sha = ROOT / "SHA256SUMS.txt"
     if sha.exists():
-        for ln in sha.read_text(encoding="utf8").splitlines():
-            expected, f = ln.split("  ", 1)
-            if digest(ROOT / f) != expected:
-                raise ValueError("文件校验失败 " + f)
+        verify_manifest()
     return dict(
-        version="1.0",
+        version=VERSION,
+        target=host,
         platform=platform.machine(),
         runtime=platform.python_version(),
         opencv=cv2.__version__,
