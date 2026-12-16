@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>笔记校对与试字 · 个人手写字体工坊</title>
+<style>
+:root{--ink:#173932;--muted:#566964;--teal:#09675a;--line:#cdd9d1;--accent:#ab3d20;--paper:#faf9f3}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+main{max-width:1140px;margin:auto;padding:42px 5% 90px}header{border-top:3px solid;padding:16px 0 8px}
+.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}.spread{justify-content:space-between}
+.eyebrow{font:600 12px/1.5 system-ui;letter-spacing:.13em;color:var(--teal)}h1{font:500 clamp(32px,5vw,52px)/1.3 "Songti SC",STSong,SimSun,serif;margin:18px 0 5px;overflow-wrap:anywhere}
+h2{font-size:22px;font-weight:550;margin:0}p{margin:7px 0}small,.hint{color:var(--muted);font-size:13px}
+button,select,input,textarea{font:inherit;color:var(--ink);border:1px solid var(--line);background:white;padding:7px 12px;border-radius:6px;max-width:100%;accent-color:var(--teal)}
+textarea{width:100%;display:block;margin-top:12px;resize:vertical}button{cursor:pointer;line-height:1.5}
+button:hover{border-color:var(--teal)}button:disabled{opacity:.5;cursor:default}button.primary{color:white;background:var(--teal);border-color:var(--teal)}
+button.danger,.absent,.warning{color:var(--accent)}:focus-visible{outline:3px solid #bd7639;outline-offset:2px}
+#output{border-left:4px solid var(--teal);background:white;min-height:2.8em;padding:.42em .34em;margin:12px 0;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.4}
+#output img{width:1em;height:1em;vertical-align:-.15em}.hint{overflow-wrap:anywhere}
+#review{margin-top:34px;border-top:1px solid var(--line);padding-top:23px}.filters{margin:15px 0}
+#tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(205px,100%),1fr));gap:12px;margin:16px 0}
+article{background:white;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+article.chosen{border:2px solid var(--teal)}article.changed{border:2px solid #bd7639}
+article .top{margin:10px 12px 0;font-size:13px}article .top strong{font-size:22px}
+article img{display:block;width:126px;height:126px;margin:0 auto}
+article input{width:55px;text-align:center}article .bottom{padding:10px;text-align:center;background:#f0f4ef}
+article button{padding:8px;font-size:13px;margin-left:5px}
+article details{font-size:12px;margin:4px 0;color:var(--muted)}details summary{cursor:pointer}
+#saveBar{position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:14px 0}
+footer{border-top:1px solid var(--line);margin-top:25px;padding-top:10px}a{color:var(--teal)}
+@media(max-width:570px){main{padding:20px 4% 45px}.row{gap:8px}#tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}article input{width:43px;padding:6px}article button{padding:6px 4px;margin-left:3px}article .bottom{padding:7px 2px}article img{max-width:100%;object-fit:contain}article .top{margin:7px}article details{overflow-wrap:anywhere}}
+</style>
+<main>
+<header>
+<div class="row spread"><span class="eyebrow">INK　/　笔记采集</span><span class="hint">本机离线预览　·　含私人笔迹</span></div>
+<h1 id="name"></h1>
+<div class="row spread"><span id="summary"></span><a href="#review">去校对候选字 ↓</a></div>
+<p id="progress" class="hint"></p>
+</header>
+<section>
+<div id="output"></div>
+<div class="row spread"><div class="hint" id="missing" aria-live="polite"></div><button id="swap">换一组</button>
+<label class="row">字号 <input id="size" type="range" min="28" max="100" value="62"></label></div>
+<textarea id="text" aria-label="试写文字" rows="2" spellcheck="false" placeholder="在这里输入想试写的字"></textarea>
+<p class="hint">黑色为已选笔迹切片。红色为缺字，由系统字体代显。正式字体还会进行矢量化和字面调整。</p>
+</section>
+<section id="review">
+<div class="row spread"><h2>核对候选字</h2><span id="counts" class="hint"></span></div>
+<p class="hint">A 为自动筛选结果，B 需核对。确认字形完整后点“选用”。若识别有误，先改输入框中的汉字。每个目标字只能选一个字形。</p>
+<div class="filters row spread">
+<div class="row"><select id="filter" aria-label="筛选">
+<option value="pending">尚未收录</option><option value="all">全部候选</option><option value="selected">已选笔记字</option><option value="actions">本次更改</option></select>
+<input id="search" type="search" placeholder="按识别出的汉字查找" aria-label="查找汉字" size="15"></div>
+<div class="row"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div></div>
+<div id="tiles"></div>
+<div id="saveBar">
+<div class="row spread"><div id="message" role="status"></div><button id="save" class="primary">下载校对清单</button></div>
+<p class="hint">清单仅含候选编号和修改决定。下载后把文件路径交给 Agent 或用 review --decisions 导入项目，刷新预览后生效。</p>
+</div>
+</section>
+<footer class="hint">本页仅用于当前项目。校对后请打开工坊重新生成的页面，旧清单会在样本发生变化后失效。</footer>
+</main>
+<script>
+"use strict";
+const data=@@STATE@@;
+const $=id=>document.getElementById(id), selected=data.selected, choices=new Map(), supported=new Set(data.han);
+const items=data.candidates, pending=item=>!selected[item.char], active=item=>selected[item.char]===item.image;
+let index=0;
+function element(tag,text,css){
+ const e=document.createElement(tag);
+ if(text!==undefined)e.textContent=text;
+ if(css)e.className=css;
+ return e;
+}
+function picture(hash,c){
+ const e=element('img');e.alt=c;e.src='data:image/png;base64,'+data.images[hash];return e;
+}
+function render(){
+ const box=$('output'), absent=new Set();
+ box.replaceChildren();box.style.fontSize=$('size').value+'px';
+ for(const c of $('text').value){
+   if(selected[c])box.append(picture(selected[c],c));
+   else if(/\s/u.test(c))box.append(c);
+   else {box.append(element('span',c,'absent'));absent.add(c)}
+ }
+ if(!$('text').value)box.append(element('div',Object.keys(selected).length?'输入文字试写':'暂无已选笔迹，请先核对候选字或追加扫描件。','hint'));
+ $('missing').textContent=absent.size?'待补写或生成　'+[...absent].join(' '):'只展示已选样本';
+}
+function change(t,c){
+ if(c!==null&&c!==''&&!supported.has(c)){alert('请填写一个支持的汉字。');return}
+ if(c){
+   const clash=[...choices].find(([id,v])=>id!==t.id&&v===c);
+   if(clash){alert('该字已有选择，请先撤销原选择。');return}
+   if(selected[c]&&selected[c]!==t.image&&!confirm('将替换“'+c+'”原有的字形，继续吗？'))return;
+ }
+ if(c===null)choices.delete(t.id);else choices.set(t.id,c);
+ draw();
+}
+function draw(){
+ const q=new Set($('search').value.trim()), filter=$('filter').value;
+ const list=items.filter(t=>(!q.size||q.has(t.char))&&(filter==='all'||(filter==='selected'&&active(t))||
+          (filter==='actions'&&choices.has(t.id))||(filter==='pending'&&pending(t))));
+ const count=Math.max(1,Math.ceil(list.length/24));index=Math.min(Math.max(0,index),count-1);
+ $('prev').disabled=index===0;$('next').disabled=index===count-1;$('page').textContent=(index+1)+' / '+count;
+ $('counts').textContent='当前筛选　'+list.length+' 个候选';
+ const tiles=$('tiles');tiles.replaceChildren();
+ if(!list.length)tiles.append(element('p','当前筛选下没有候选字。','hint'));
+ for(const t of list.slice(index*24,index*24+24)){
+   const changed=choices.has(t.id), article=element('article',undefined,changed?'changed':active(t)?'chosen':'');
+   const top=element('div',undefined,'row spread top');
+   const state=changed?(choices.get(t.id)?'选用 '+choices.get(t.id):'排除'):active(t)?(data.origins[t.char]==='confirmed'?'已确认':'已选用'):t.grade==='A'?'备选':'待核对';
+   top.append(element('strong',t.char),element('span',t.grade+' · '+state));
+   const details=element('details');details.append(element('summary','候选编号'),element('code',t.id));
+   const actions=element('div',undefined,'bottom');
+   if(changed){
+     const undo=element('button','撤销更改');undo.onclick=()=>change(t,null);actions.append(undo);
+   }else{
+     const inp=element('input');inp.value=t.char;inp.setAttribute('aria-label','更正 '+t.char);
+     const accept=element('button','选用'), reject=element('button','排除','danger');
+     accept.onclick=()=>{if(inp.value.trim())change(t,inp.value.trim())};reject.onclick=()=>change(t,'');
+     actions.append(inp,accept,reject);
+   }
+   actions.append(details);article.append(top,picture(t.image,t.char),actions);tiles.append(article);
+ }
+ $('message').textContent=choices.size?'已标记 '+choices.size+' 项更改，尚未导入项目。':'没有待保存的更改';
+ $('save').disabled=!choices.size;
+}
+$('save').onclick=()=>{
+ const changes=[...choices].map(([id,char])=>({id,char}));
+ const blob=new Blob([JSON.stringify({token:data.token,changes})],{type:'application/json'});
+ const a=element('a');a.href=URL.createObjectURL(blob);a.download='笔迹校对-'+data.token.slice(0,8)+'.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+ $('message').textContent='请将下载的 JSON 清单导入原项目。';
+};
+$('prev').onclick=()=>{index--;draw()};$('next').onclick=()=>{index++;draw()};
+$('filter').onchange=$('search').oninput=()=>{index=0;draw()};
+$('text').oninput=$('size').oninput=render;
+$('name').textContent=data.name;
+const keys=Object.keys(selected);
+$('summary').textContent=keys.length+' 个已选字符　·　'+new Set(items.filter(pending).map(t=>t.char)).size+' 个字可核对';
+const han=keys.filter(c=>supported.has(c)), count=han.length;
+$('progress').textContent=count<300?'已选 '+count+' 个不同汉字，离 300 字起点还差 '+(300-count)+' 个。可以核对候选、追加笔记或填写补写表。':
+ '已选 '+count+' 个不同汉字。正式扩展版还需要通过结构覆盖与独立留样检查。';
+const phrases=['今天我们开始学习写字','我把春天写进日记里','山川日月　木火水田','每天都有新的发现','我们开始学习','一天又一天','山川河流','风和日丽','天高云淡','学以致用','春风又来','一二三十','天地之间','山高水长','你好世界'];
+const examples=phrases.filter(t=>[...t].every(c=>selected[c]||c==='　'));
+for(let j=0;j<han.length;j+=14)examples.push(han.slice(j,j+14).join(''));
+let current=0;
+$('text').value=examples[0]||keys.slice(0,14).join('');
+$('swap').disabled=examples.length<2;
+$('swap').onclick=()=>{$('text').value=examples[++current%examples.length];render()};
+if(!items.some(pending))$('filter').value='all';
+if(innerWidth<600)$('size').value=38;
+render();draw();
+</script>
+</html>

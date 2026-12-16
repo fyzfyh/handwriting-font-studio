@@ -1,5 +1,5 @@
-个人手写字体工坊 1.1   |   2026-12-15
-本工具按当前项目的字形拟合样式。原稿版只包含用户提交的有效笔迹，扩展版和试字页包含建模字形与通用几何符号。建模仅为近似，未自动鉴别作者身份。使用前请确认有权处理相关手稿。
+个人手写字体工坊 1.2   |   2026-12-16
+本工具按当前项目的字形拟合样式。原稿版只包含从笔记或采集表选入的笔迹，用户需核对误识别、切割和来源，扩展版和试字页包含建模字形与通用几何符号。建模仅为近似，未自动鉴别作者身份。使用前请确认有权处理相关手稿。
 扩展版及 strokes.json.gz 使用 Make Me a Hanzi / graphics.txt 的笔画中线（AR PL KaitiM GB 与 AR PL UKai），按 Arphic Public License 提供，无担保。2026-12-14 筛选并压缩中线数据、以部件组合补充缺字。分享修改版本请保留 ARPHICPL.TXT 及版权声明，标明修改时间和内容，并遵循许可中关于完整修改版本共享等要求。未使用 dictionary.txt。
 https://github.com/skishore/makemeahanzi
 分级信息取自 Unicode Unihan kTGH，Unicode License v3。

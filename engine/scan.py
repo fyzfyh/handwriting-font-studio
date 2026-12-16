@@ -12,19 +12,34 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 cv.setNumThreads(1)
 
 
-def images(file):
+def images(file, *, checkpoint=None):
     if file.suffix.lower() == ".pdf":
         import pypdfium2 as pdf
 
         doc = pdf.PdfDocument(str(file))
         try:
             for i in range(len(doc)):
-                p = doc[i]
-                w, h = p.get_size()
-                b = p.render(scale=min(3580 / max(w, h), 9), grayscale=True)
-                a = b.to_numpy().copy().squeeze()
-                b.close()
-                p.close()
+                if checkpoint is not None and str(i + 1) in checkpoint:
+                    yield None  # Keep page numbering without rendering it again.
+                    continue
+                try:
+                    p = doc[i]
+                    try:
+                        w, h = p.get_size()
+                        if min(w, h) <= 0:
+                            raise ValueError("无效 PDF 页面尺寸")
+                        b = p.render(scale=min(3580 / max(w, h), 9), grayscale=True)
+                        try:
+                            a = b.to_numpy().copy().reshape(b.height, b.width)
+                        finally:
+                            b.close()
+                    finally:
+                        p.close()
+                except (pdf.PdfiumError, ValueError, OSError) as exc:
+                    if checkpoint is None:
+                        raise
+                    yield exc
+                    continue
                 yield a
         finally:
             doc.close()
@@ -144,10 +159,61 @@ def sample(p, item):
     return cv.imdecode(np.frombuffer((p / "samples" / (item + ".png")).read_bytes(), np.uint8), 0)
 
 
-def ingest(p, state, files, replace=False):
+def registered(p, state, row, key, page, replace=False):
     normal = layout(state["mode"])
+    row["code"] = key
+    table = {**normal, **state["patches"]}
+    if key not in table:
+        row["error"] = "页面与项目不匹配，检查精简版、标准版及补写批次"
+        return
+    patch = key not in normal
+    if (
+        key in state["seen"]
+        and not replace
+        and (not patch or not set(table[key]).intersection(state["issues"]))
+    ):
+        row["skip"] = "重复页，已保留首次结果。如需替换请用 repair。"
+        return
+    rec = []
+    opt = set(SETS["standard"][540:])
+    for c, x, y in cells(table[key]):
+        u, v = round(x * 12), round(y * 12)
+        tile = page[v + 6 : v + 186, u + 6 : u + 186]
+        im, msg = clean(tile, c)
+        if msg == "空白" and c in opt and not patch:
+            continue
+        if msg and c in state["samples"] and not patch and not replace:
+            row.setdefault("unchanged", []).append(c)
+            continue
+        buf = cv.imencode(".png", im)[1].tobytes()
+        h = hashlib.sha256(buf).hexdigest()
+        f = p / "samples" / (h + ".png")
+        if not f.exists():
+            f.write_bytes(buf)
+        rec.append((c, h, msg))
+    if key not in state["seen"]:
+        state["seen"].append(key)
+        state["dirty"] = True
+    for c, h, msg in rec:
+        if msg:
+            if state.get("source") == "notes" and c in state["samples"]:
+                continue
+            state["issues"][c] = dict(image=h, reason=msg, code=key)
+        else:
+            if state.get("source") == "notes":
+                if state["origins"].get(c) == "confirmed" and not replace and not patch:
+                    continue
+                state["origins"][c] = "template"
+            if state["samples"].get(c) != h:
+                state["dirty"] = True
+            state["samples"][c] = h
+            state["issues"].pop(c, None)
+    row["review"] = sum(bool(x[2]) for x in rec)
+    row["accepted"] = len(rec) - row["review"]
+
+
+def ingest(p, state, files, replace=False):
     results = []
-    changed = False
     for src in files:
         try:
             for idx, a in enumerate(images(Path(src))):
@@ -158,53 +224,9 @@ def ingest(p, state, files, replace=False):
                 except ValueError as e:
                     row["error"] = str(e)
                     continue
-                row["code"] = key
-                table = {**normal, **state["patches"]}
-                if key not in table:
-                    row["error"] = "页面与项目不匹配，检查精简版、标准版及补写批次"
-                    continue
-                patch = key not in normal
-                if (
-                    key in state["seen"]
-                    and not replace
-                    and (not patch or not set(table[key]).intersection(state["issues"]))
-                ):
-                    row["skip"] = "重复页，已保留首次结果。如需替换请用 repair。"
-                    continue
-                rec = []
-                opt = set(SETS["standard"][540:])
-                for c, x, y in cells(table[key]):
-                    u, v = round(x * 12), round(y * 12)
-                    tile = page[v + 6 : v + 186, u + 6 : u + 186]
-                    im, msg = clean(tile, c)
-                    if msg == "空白" and c in opt and not patch:
-                        continue
-                    if msg and c in state["samples"] and not patch and not replace:
-                        row.setdefault("unchanged", []).append(c)
-                        continue
-                    buf = cv.imencode(".png", im)[1].tobytes()
-                    h = hashlib.sha256(buf).hexdigest()
-                    f = p / "samples" / (h + ".png")
-                    if not f.exists():
-                        f.write_bytes(buf)
-                    rec.append((c, h, msg))
-                if key not in state["seen"]:
-                    state["seen"].append(key)
-                    changed = True
-                for c, h, msg in rec:
-                    if msg:
-                        state["issues"][c] = dict(image=h, reason=msg, code=key)
-                    else:
-                        if state["samples"].get(c) != h:
-                            changed = True
-                        state["samples"][c] = h
-                        state["issues"].pop(c, None)
-                row["review"] = sum(bool(x[2]) for x in rec)
-                row["accepted"] = len(rec) - row["review"]
+                registered(p, state, row, key, page, replace)
         except Exception as e:
             results.append(dict(file=Path(src).name, error=str(e)))
-    if changed:
-        state["dirty"] = True
     return results
 
 

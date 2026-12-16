@@ -69,12 +69,18 @@ def report(out, s, g, m):
     name = s["name"]
     hold = m["holdout"]
     r = hold["median"]
+    note = s.get("source") == "notes"
+    source = "笔记与补写" if note else title(s["mode"])
+    originals = [f"{k}   /   {len(v)} 个字符" for k, v in g.items()]
+    if note:
+        origins = list(s["origins"].values())
+        originals.append(f"笔记自动选入 {origins.count('note')} 字，人工核对 {origins.count('confirmed')} 字，采集表 {origins.count('template')} 字。")
     a = Page(out / "字体质量报告.pdf", "字体质量报告")
     sections(
         a,
         "QUALITY   /   %04d" % s["revision"],
         name + "   ·   质量报告",
-        title(s["mode"]) + "   /   " + str(date.today()) + "    ·    自动检查范围与留样对比",
+        source + "   /   " + str(date.today()) + "    ·    自动检查范围与留样对比",
         [
             (
                 "字库覆盖",
@@ -83,7 +89,7 @@ def report(out, s, g, m):
                     "另含 125 个表外汉字及部首和 491 个其他字符。GB 2312 所有 6,763 个汉字均已覆盖。",
                 ],
             ),
-            ("字形来源", [f"{k}   /   {len(v)} 个字符" for k, v in g.items()]),
+            ("字形来源", originals),
             (
                 "独立留样对比",
                 [
@@ -96,7 +102,8 @@ def report(out, s, g, m):
                 "自动检查",
                 [
                     "已检查编码、字体名称、轮廓边界、亲笔字一致性和两个字号下的非空渲染。",
-                    "建模字只近似个人风格。格位映射无法保证字义正确，请重点复核人名、复杂字及公式。",
+                    "建模字只近似个人风格。笔记可能误识别、缺笔或混入印刷体，请重点核对常用字和人名。"
+                    if note else "建模字只近似个人风格。格位映射无法保证字义正确，请重点复核人名、复杂字及公式。",
                 ],
             ),
         ],
@@ -168,11 +175,17 @@ def export(p, s):
         )
     )
     (out / "离线试字.html").write_text(page, encoding="utf8")
+    sources = ""
+    if s.get("source") == "notes":
+        for key, label in [("note", "笔记自动选入"), ("confirmed", "人工核对"), ("template", "采集表")]:
+            text = "".join(c for c in g["亲笔原稿"] if s["origins"][c] == key)
+            sources += f"\n\n{label}  /  {len(text)}\n" + "\n".join(
+                text[i : i + 24] for i in range(0, len(text), 24))
     (out / "字符收录清单.txt").write_text(
         "\n\n".join(
             f"{k}  /  {len(t)}\n" + "\n".join(t[i : i + 24] for i in range(0, len(t), 24))
             for k, t in g.items()
-        ),
+        ) + sources,
         encoding="utf-8-sig",
     )
     proof(out, s, g)
@@ -199,19 +212,14 @@ def export(p, s):
     (proj / "samples").mkdir(exist_ok=True, parents=True)
     for h in set(s["samples"].values()):
         shutil.copyfile(p / "samples" / (h + ".png"), proj / "samples" / (h + ".png"))
-    # A portable snapshot with no links to original scans. Continue with this studio.
-    write(
-        proj / "project.json",
-        {
-            **s,
-            "stage": "init",
-            "dirty": True,
-            "batches": {},
-            "patches": {},
-            "issues": {},
-            "seen": [x for x in s["seen"] if x in layout(s["mode"])],
-        },
-    )
+    # Explicit allowlist. The private page index and unused candidates never leave the project.
+    portable = {k: s[k] for k in ("schema", "mode", "name", "id", "revision")}
+    portable.update(samples=dict(sorted(s["samples"].items())), stage="init", dirty=True,
+                    batches={}, patches={}, issues={}, seen=[x for x in s["seen"] if x in layout(s["mode"])])
+    if s.get("source") == "notes":
+        from notes import empty
+        portable.update(source="notes", notes=empty(), origins=dict(sorted(s["origins"].items())))
+    write(proj / "project.json", portable)
     for n in ["model.json", "groups.json", "checks.json"]:
         shutil.copyfile(base / n, proj / n)
     zipname = out / "完整字体包.zip"

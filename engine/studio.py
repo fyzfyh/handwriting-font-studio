@@ -12,7 +12,7 @@ from pathlib import Path
 if __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from platforms import VERSION, current_target, verify_manifest
+from platforms import VERSION, current_target, ocr_limit, verify_manifest
 from common import (
     ALL,
     ROOT,
@@ -39,6 +39,7 @@ def doctor():
 
     host = current_target()
     import cv2
+    import ocr
     import pypdfium2
     from fontTools.ttLib import TTFont
     from paper import fonts
@@ -67,6 +68,7 @@ def doctor():
         platform=platform.machine(),
         runtime=platform.python_version(),
         opencv=cv2.__version__,
+        ocr=ocr.doctor(),
         integrity="passed" if sha.exists() else "development",
         han=len(H),
         symbols=len(S),
@@ -100,6 +102,28 @@ def patch(p, s, chars):
 def status(p, s):
     from scan import review
 
+    if s.get("source") == "notes":
+        import notes
+
+        details = notes.status(p, s)
+        first = not (details["pages"] or s["samples"] or s["issues"])
+        if first:
+            details["suggested"] = ""
+        ready = not first and not details["suggested"]
+        stage = "awaiting_notes" if first else "supplement" if not ready else (
+            "ready" if s["dirty"] else s["stage"])
+        info = dict(project=str(p), name=s["name"], mode=s["mode"], source="notes",
+                    revision=s["revision"], accepted=len(s["samples"]), ready=ready,
+                    stage=stage, missing_pages=[], **details,
+                    issues={c: v["reason"] for c, v in s["issues"].items()})
+        if info["issues"]:
+            info["review"] = review(p, s)
+        if details["suggested"]:
+            info["repair_pdf"] = patch(p, s, details["suggested"])
+        if stage == "export" and ready:
+            info["package"] = str(location(p, s) / s["name"] / "完整字体包.zip")
+        return info
+
     n, k = split(s["mode"])
     missing = [int(key) for key in list(layout(s["mode"]))[:-2] if key not in s["seen"]]
     need = [c for c in SETS[s["mode"]][:k] if c not in s["samples"] and c not in s["issues"]]
@@ -107,6 +131,7 @@ def status(p, s):
     ready = not (missing or need or issues)
     info = dict(
         project=str(p),
+        source="template",
         name=s["name"],
         mode=s["mode"],
         revision=s["revision"],
@@ -158,11 +183,15 @@ def run(a):
         raise ValueError("请把项目保存到安装目录之外")
     f = p / "project.json"
     cmd = a.command
+    if a.source and cmd != "init":
+        raise ValueError("--source 只用于创建项目")
     if cmd == "init":
+        if a.source == "notes" and (reason := ocr_limit()):
+            raise RuntimeError(reason)
         if p.exists() and any(p.iterdir()):
             raise ValueError("项目目录已存在内容。请使用 resume 或新目录")
         s = dict(
-            schema=1,
+            schema=2 if a.source == "notes" else 1,
             mode=a.mode,
             name=check_name(a.name),
             id=secrets.token_hex(10),
@@ -175,6 +204,10 @@ def run(a):
             dirty=True,
             stage="init",
         )
+        if a.source == "notes":
+            import notes
+
+            s.update(source="notes", notes=notes.empty(), origins={})
         (p / "samples").mkdir(parents=True, exist_ok=True)
         write(f, s)
     else:
@@ -195,7 +228,7 @@ def run(a):
         ):
             raise ValueError("项目元数据无效")
         if (
-            s["schema"] != 1
+            (s["schema"], s.get("source", "template")) not in ((1, "template"), (2, "notes"))
             or s["mode"] not in ("compact", "standard")
             or not re.fullmatch("[0-9a-f]{20}", s["id"])
         ):
@@ -203,9 +236,18 @@ def run(a):
         for item in [*s["samples"].values(), *(v["image"] for v in s["issues"].values())]:
             if not re.fullmatch("[a-f0-9]{64}", item):
                 raise ValueError("无效样本标识")
+    use_notes = s.get("source") == "notes"
+    if use_notes:
+        import notes
+
+        notes.validate(s)
+    elif cmd in ("preview", "review") or a.auto:
+        raise ValueError("模板项目请使用 inspect 或 repair。笔记采集请新建 --source notes 项目。")
     result = {}
-    if cmd in ("init", "template"):
+    if cmd == "template" or (cmd == "init" and not use_notes):
         result["templates"] = templates(p, s)
+    if cmd == "review":
+        result["changes"] = notes.review(p, s, a)
     if cmd == "repair":
         if a.chars:
             result["extra_form"] = patch(p, s, a.chars)
@@ -217,26 +259,35 @@ def run(a):
                 if cv.countNonZero(sample(p, item)) < 10:
                     raise ValueError("空白格不能设为有效")
                 s["samples"][c] = item
+                if use_notes:
+                    s["origins"][c] = "confirmed"
                 s["issues"].pop(c)
                 s["dirty"] = True
             for c in a.drop or "":
-                if c in SETS[s["mode"]][: split(s["mode"])[1]] and c not in s["samples"]:
+                if not use_notes and c in SETS[s["mode"]][: split(s["mode"])[1]] and c not in s["samples"]:
                     raise ValueError("必写字需要补写")
                 s["issues"].pop(c, None)
     if a.files:
         from scan import ingest
 
-        result["files"] = ingest(p, s, a.files, cmd == "repair")
+        if use_notes:
+            result["files"] = notes.ingest(p, s, a.files, cmd == "repair", a.progress)
+        else:
+            result["files"] = ingest(p, s, a.files, cmd == "repair")
         write(f, s)
     elif cmd == "import":
         raise ValueError("请用 --files 指定文件")
     info = status(p, s)
     write(f, s)
+    if use_notes:
+        if (cmd in ("preview", "review") or a.files
+                or (cmd in ("inspect", "resume") and (s["samples"] or s["notes"]["pool"]))):
+            result["preview"] = notes.preview(p, s)
+        if a.auto and info.get("repair_pdf"):
+            result["extra_form"] = info["repair_pdf"]
     if result.get("files") and any(v.get("error") for v in result["files"]):
         return dict(**info, **result, action="check_files")
-    if cmd == "resume" and not a.execute:
-        return dict(**info, **result)
-    if cmd == "resume":
+    if cmd in ("resume", "import") and a.execute:
         cmd = "export"
     steps = ["model", "build", "verify", "export"]
     if cmd in steps and info["ready"]:
@@ -244,6 +295,13 @@ def run(a):
         import style
         import typeface
 
+        fitted = None
+        if use_notes and (s["dirty"] or s["stage"] == "pending"):
+            fitted = style.train(p, s)
+            if not notes.assess(s, fitted):
+                info = status(p, s)
+                write(f, s)
+                return dict(**info, **result, action="review_validation")
         if s["dirty"]:
             s["revision"] += 1
             s["dirty"] = False
@@ -260,7 +318,7 @@ def run(a):
             if s["stage"] in steps and steps.index(s["stage"]) >= steps.index(step):
                 continue
             if step == "model":
-                m = style.train(p, s)
+                m = fitted or style.train(p, s)
                 write(base / "model.json", m)
                 write(base / "snapshot.json", s)
                 result["model"] = dict(
@@ -279,27 +337,50 @@ def run(a):
         info = status(p, s)
         result["version_dir"] = str(base)
     if not info["ready"]:
-        result["action"] = "submit_pages" if info["missing_pages"] else "review_cells"
+        if use_notes:
+            result["action"] = ("submit_notes" if info["stage"] == "awaiting_notes"
+                                else "review_validation" if info["validation"].get("passed") is False
+                                else "review_or_supplement")
+        else:
+            result["action"] = "submit_pages" if info["missing_pages"] else "review_cells"
     return dict(**info, **result)
 
 
-def main():
+def arguments(argv=None):
     ap = argparse.ArgumentParser(description="Handwriting Font Studio")
     ap.add_argument(
         "command",
-        choices="doctor init template import inspect repair model build verify export resume".split(),
+        choices="doctor init template import inspect preview review repair model build verify export resume".split(),
     )
     ap.add_argument("--project", "-p")
     ap.add_argument("--mode", choices=["standard", "compact"], default="standard")
+    ap.add_argument("--source", choices=["template", "notes"])
     ap.add_argument("--name", default="我的手写体")
     ap.add_argument("--files", nargs="+")
     ap.add_argument("--chars")
     ap.add_argument("--accept")
     ap.add_argument("--drop")
+    review = ap.add_mutually_exclusive_group()
+    review.add_argument("--select")
+    review.add_argument("--reject")
+    review.add_argument("--decisions")
+    ap.add_argument("--as-char")
+    ap.add_argument("--auto", action="store_true")
+    ap.add_argument("--progress", action="store_true", help="逐页将进度 JSON 写到 stderr")
     ap.add_argument("--execute", action="store_true")
     ap.add_argument("--debug", action="store_true")
-    a = ap.parse_args()
+    return ap.parse_args(argv)
+
+
+def main():
+    a = arguments()
     try:
+        if (a.select or a.reject or a.decisions or a.as_char) and a.command != "review":
+            raise ValueError("候选字更改请使用 review")
+        if a.as_char and not a.select:
+            raise ValueError("--as-char 需要 --select 指定候选编号")
+        if a.auto and (a.command != "repair" or a.chars):
+            raise ValueError("请单独使用 repair --auto")
         if a.files and a.command not in ["repair", "import", "resume"]:
             raise ValueError("此命令不接收扫描文件")
         res = run(a)

@@ -1,6 +1,6 @@
 interface:
   display_name: "个人手写字体工坊"
-  short_description: "用可打印的采集表和本地扫描件，制作个人原稿字体及常用字扩展版"
+  short_description: "用已有笔记或 A4 手写采集表，在本机制作原稿版和扩展版字体"
   default_prompt: "请用 $handwriting-font-studio 帮我制作一套属于自己的手写字体。"
 policy:
   allow_implicit_invocation: true

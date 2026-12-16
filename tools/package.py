@@ -32,13 +32,13 @@ def add(z, key, data):
 def workbuddy(files):
     header = f"""display_name: 个人手写字体工坊
 display_name_en: Handwriting Font Studio
-description_zh: 从采集表和扫描件生成个人字体，需预装本地离线引擎。
-description_en: Create a personal font from handwriting sheets using the local studio engine.
+description_zh: 从横排笔记、采集表或两者生成个人字体，需预装本地离线引擎。
+description_en: Create a personal font from scanned notes or handwriting sheets using the local studio engine.
 version: "{VERSION}"
 author: Handwriting Font Studio
 examples_zh:
   - 帮我制作一套属于自己的手写字体
-  - 继续上次的手写字体采集项目
+  - 用我以前的扫描笔记制作手写字体
   - 我想为已有字体补写汉字
 """
     result = io.BytesIO()
@@ -103,10 +103,23 @@ def inputs(cache, target):
     for path, expected in pins(target, cache):
         if sha(path.read_bytes()) != expected:
             raise ValueError(f"Checksum mismatch: {path.name}")
+        if path.suffix == ".onnx":
+            put(files, "resources/ocr/" + path.name, path.read_bytes())
+            continue
         if path.name.endswith(".tar.gz"):
             mac_python(files, path, target.split("-")[1])
             continue
         with ZipFile(path) as z:
+            if path.name.startswith("msvc_runtime-"):
+                # App-local C++ dependencies of ONNX Runtime. Never read DLLs from
+                # the build machine. Keep the original binaries and their notice.
+                prefix = path.name.split("-cp313-")[0]
+                for dll in ("msvcp140.dll", "msvcp140_1.dll"):
+                    put(files, "runtime/" + dll, z.read(f"{prefix}.data/data/{dll}"))
+                for notice in ("licenses/LICENSE", "METADATA"):
+                    key = f"{prefix}.dist-info/{notice}"
+                    put(files, library + key, z.read(key))
+                continue
             for item in z.infolist():
                 key = item.filename
                 if item.is_dir() or key.endswith(".pyc"):
@@ -116,7 +129,11 @@ def inputs(cache, target):
                 if path.name == "embed.zip" and key == "python313._pth":
                     continue
                 put(files, (library if path.suffix == ".whl" else "runtime/") + key, z.read(item))
-    if not mac:
+    if mac:
+        from check_macos import check
+
+        check(files, target.split("-")[1])
+    else:
         put(files, "runtime/python313._pth", b"python313.zip\n.\nlib\n..\\engine\n")
     if len(set(k.casefold() for k in files)) != len(files):
         raise ValueError("Name conflict on a case-insensitive filesystem")

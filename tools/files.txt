@@ -6,6 +6,10 @@ engine/common.py
 engine/delivery.py
 engine/installer.py
 engine/marks.py
+engine/notes.py
+engine/notes.html
+engine/ocr.py
+engine/coverage_han.py
 engine/paper.py
 engine/platforms.py
 engine/scan.py
@@ -14,6 +18,8 @@ engine/studio.py
 engine/style.py
 engine/typeface.py
 licenses/ARPHICPL.TXT
+licenses/Apache-2.0.txt
+licenses/ocr-models.txt
 licenses/COPYING
 licenses/Math-OFL.txt
 licenses/SC-OFL.txt
@@ -24,6 +30,7 @@ licenses/components-macos-x64.txt
 licenses/python-macos.txt
 licenses/sources.txt
 resources/Math.ttf
+resources/ocr-dict.json
 resources/SC.ttf
 resources/sets.json
 resources/strokes.json.gz
@@ -43,6 +50,8 @@ templates/精简版/书写与扫描指南.pdf
 templates/精简版/字符与格位.json
 templates/精简版/逐字采集表.pdf
 tests/regression.py
+tests/note_fixture.py
+tests/notes_regression.py
 tests/simulate.py
 一键安装.cmd
 一键安装.command

@@ -9,7 +9,7 @@ import tempfile
 from types import SimpleNamespace
 
 from common import ROOT, read
-from platforms import KEY, checked_file, install_paths, target
+from platforms import KEY, checked_file, install_paths, ocr_limit, target
 from PIL import Image
 from studio import run
 
@@ -20,6 +20,9 @@ def platforms(t):
     assert target("win32", "AMD64", 64) == "windows-x64"
     assert target("darwin", "arm64", 64, "13.0") == "macos-arm64"
     assert target("darwin", "x86_64", 64, "15.7") == "macos-x64"
+    assert ocr_limit("darwin", "13.3.1") and ocr_limit("darwin", "13")
+    assert not ocr_limit("darwin", "13.4") and not ocr_limit("darwin", "14")
+    assert not ocr_limit("win32")
     paths = install_paths(t, t / "local", {})
     assert paths["dsh"] == t / ".dsh" / "skills" / KEY
     assert paths["codex"] == t / ".agents" / "skills" / KEY
@@ -51,6 +54,8 @@ def exercise(t):
                 mode="compact",
                 name="离线测试",
                 files=files,
+                source=None,
+                auto=False,
                 execute=False,
                 **dict(dict(accept=None, chars=None, drop=None), **kw),
             )

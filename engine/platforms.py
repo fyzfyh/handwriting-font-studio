@@ -8,7 +8,7 @@ from pathlib import Path
 
 from common import ROOT, digest
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 KEY = "handwriting-font-studio"
 APP = "HandwritingFontStudio"
 
@@ -31,6 +31,15 @@ def current_target():
     if spec.exists() and spec.read_text(encoding="ascii").strip() != host:
         raise RuntimeError(f"平台不匹配，请下载 {host} 安装包。")
     return host
+
+
+def ocr_limit(system=None, mac_version=None):
+    """Keep template support on macOS 13.0. Both ORT binaries target 13.4."""
+    if (system or sys.platform) == "darwin":
+        parts = (mac_version or platform.mac_ver()[0]).split(".")
+        if tuple(map(int, (parts + ["0"])[:2])) < (13, 4):
+            return "此版本的笔记识别需要 macOS 13.4 或更高版本。当前系统可用 A4 模板采集。"
+    return None
 
 
 def app_root(home):

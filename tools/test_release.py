@@ -21,7 +21,7 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def exercise(folder, archive, dsh, full):
+def exercise(folder, archive, dsh, full, timeout=900):
     parent = folder / "离线 安装"
     home = folder / "测试 Home"
     home.mkdir()
@@ -54,7 +54,7 @@ def exercise(folder, archive, dsh, full):
 
     def run(args, reply="", success=True):
         p = subprocess.run(list(map(str, args)), cwd=home, env=env, input=reply, text=True,
-                           encoding="utf8", capture_output=True, timeout=900)
+                           encoding="utf8", capture_output=True, timeout=timeout)
         if (p.returncode == 0) != success:
             raise AssertionError(f"{args[:4]} exited {p.returncode}\n{p.stdout[-1800:]}\n{p.stderr[-1800:]}")
         return p.stdout.strip()
@@ -76,7 +76,26 @@ def exercise(folder, archive, dsh, full):
     assert archive.stem.endswith("-" + expected)
     check = cli(script, "doctor")
     assert check["target"] == expected and check["integrity"] == "passed", check
+    assert check["ocr"]["backend"] == "onnxruntime-cpu"
+    if not MAC:
+        # Verify the actual loader paths, even on a machine with global VC runtimes.
+        print(run([*private, "-c", """
+import ctypes as ct, sys
+from pathlib import Path
+import ocr
+ocr.doctor()
+kernel = ct.WinDLL("kernel32")
+kernel.GetModuleHandleW.restype = ct.c_void_p
+kernel.GetModuleFileNameW.argtypes = [ct.c_void_p, ct.c_wchar_p, ct.c_uint]
+for dll in ("msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll"):
+    handle = kernel.GetModuleHandleW(dll)
+    name = ct.create_unicode_buffer(32768)
+    assert handle and kernel.GetModuleFileNameW(handle, name, len(name)), dll
+    assert Path(name.value).samefile(Path(sys.executable).parent / dll), name.value
+print("PASS ONNX Runtime uses bundled Microsoft C++ libraries")
+"""]), flush=True)
     assert check["han"] == 7120 and check["symbols"] == 491
+    assert check["ocr"]["backend"] == "onnxruntime-cpu"
     print(check, flush=True)
     assert json.loads(run([*manager, "6"])) == check
     # A modified file must fail integrity checks without touching any installation.
@@ -127,6 +146,9 @@ def exercise(folder, archive, dsh, full):
     assert cli(tool, "resume", "-p", project)["stage"] == "awaiting_scan"
     if full:
         print(run([*private, base / "tests/regression.py"]), flush=True)
+        for case in ("mixed", "notes"):
+            print("Checking", case, flush=True)
+            print(run([*private, base / "tests/notes_regression.py", "--full", "--case", case]), flush=True)
         fixtures = home / "模拟 采集"
         print(run([*private, base / "tests/simulate.py", fixtures])[-380:], flush=True)
         models = []
@@ -184,7 +206,8 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=Path)
     parser.add_argument("--dsh", action="store_true", help="Use the official DSH component installed under tools/dsh-test")
     parser.add_argument("--full", action="store_true", help="Generate and verify both fonts in each mode")
+    parser.add_argument("--timeout", type=int, default=900, help="Per-command time limit in seconds")
     a = parser.parse_args()
     (ROOT / ".cache").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="qa-", dir=ROOT / ".cache") as root:
-        exercise(Path(root).resolve(), a.archive.resolve(), a.dsh, a.full)
+        exercise(Path(root).resolve(), a.archive.resolve(), a.dsh, a.full, a.timeout)

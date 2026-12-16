@@ -43,8 +43,14 @@ Thumbs.db
 !resources/Math.ttf
 *.npz
 *.npy
+*.onnx
+*.sqlite*
+note-cache/
+候选校对/
+试字预览/
 *.html
 !engine/studio.html
+!engine/notes.html
 project.json
 model.json
 snapshot.json
@@ -56,4 +62,5 @@ versions/
 建模工程/
 采集资料/
 异常清单.txt
+笔迹校对-*.json
 字符收录清单.txt

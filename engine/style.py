@@ -204,13 +204,20 @@ def quality(ref, pred):
 
 def train(p, s):
     d = paths()
-    t = SETS[s["mode"]]
-    n, k = split(s["mode"])
-    base = fit(p, s, d, t[:n])
+    if s.get("source") == "notes":
+        from coverage_han import split_notes
+
+        learning, testing = split_notes(s["samples"])
+    else:
+        t = SETS[s["mode"]]
+        n, k = split(s["mode"])
+        learning, testing = t[:n], t[n:k]
+    base = fit(p, s, d, learning)
     results = {}
-    for c in t[n:k]:
+    for c in testing:
         results[c] = quality(sample(p, s["samples"][c]), render(c, d, base))
-    model = fit(p, s, d, t[:k] + "".join(c for c in s["samples"] if c in H and c not in t[:k]))
+    used = learning + testing
+    model = fit(p, s, d, used + "".join(c for c in s["samples"] if c in H and c not in used))
     model["holdout"] = {
         "initial_fit": base,
         "comparison": results,

@@ -73,7 +73,7 @@ class Page:
     def heading(self, tag, title, desc):
         self.box(15, 14, 180, 0.65, ink)
         self.text(15, 23, "INK   /   01     •     " + tag, 10, teal)
-        self.text(195, 23, "个人手写字体工坊     /     1.1", 9, muted, "r")
+        self.text(195, 23, "个人手写字体工坊     /     1.2", 9, muted, "r")
         self.text(15, 39, title, 22)
         self.text(15, 49, desc, 10, muted)
 
@@ -131,7 +131,8 @@ def form(pdf, mode, pages, patch=False):
             a.text(
                 15.5,
                 29,
-                "请用黑笔写在样字下方，保持平常笔迹。橙色为独立留样。选写字符可以留空。",
+                "仅补写本批次的字。请用黑笔写在样字下方，保持平常笔迹，扫描后交回原项目。"
+                if patch else "请用黑笔写在样字下方，保持平常笔迹。橙色为独立留样。选写字符可以留空。",
                 8.8,
                 muted,
             )
@@ -145,7 +146,8 @@ def form(pdf, mode, pages, patch=False):
             )
             a.label(x + 10.35, y - 1.65, c, 13 if pos < req or patch else 14)
             a.box(x, y, 16, 16, "#a1b3b5", 1)
-        a.text(16, 280, "黑笔写在样字下方，离边框至少 1 毫米。橙色留样字请照常书写。", 8.4, muted)
+        a.text(16, 280, "一格一字，离边框至少 1 毫米。可分批交回，不要涂改页码。" if patch else
+               "黑笔写在样字下方，离边框至少 1 毫米。橙色留样字请照常书写。", 8.4, muted)
         a.text(
             16,
             286.6,
